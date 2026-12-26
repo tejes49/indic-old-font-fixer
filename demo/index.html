@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Old Tamil and Hindi font fixer</title>
+<style>
+:root { color-scheme: light dark; --bg: #f6f7f5; --card: #ffffff; --ink: #1b211d; --soft: #59635c; --line: #cfd6d0; --go: #0b6b4f; --goink: #ffffff; --mark: #d9f0e4; --bad: #a3261b; }
+@media (prefers-color-scheme: dark) { :root { --bg: #131714; --card: #1b201d; --ink: #e8ece9; --soft: #a3ada6; --line: #38413b; --go: #5fcfa4; --goink: #0c1a14; --mark: #1f4535; --bad: #ff9c8f; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 system-ui, "Noto Sans Tamil", "Noto Sans Devanagari", sans-serif; }
+main { max-width: 1080px; margin: 0 auto; padding: 32px 20px 48px; }
+h1 { font-size: clamp(1.5rem, 4vw, 2.1rem); line-height: 1.2; margin: 0 0 8px; text-wrap: balance; }
+p { margin: 0; max-width: 68ch; } .soft { color: var(--soft); }
+.ex { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 24px 0 12px; }
+button { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 7px 14px; min-height: 40px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--go); } button:disabled { opacity: .55; cursor: default; }
+button.go { background: var(--go); color: var(--goink); border-color: var(--go); font-weight: 600; }
+:focus-visible { outline: 3px solid var(--go); outline-offset: 2px; }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.two > div { display: flex; flex-direction: column; min-width: 0; }
+.two .h { font-weight: 600; margin-bottom: 6px; }
+textarea, #out { flex: 1; width: 100%; min-height: 300px; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 14px; overflow-wrap: anywhere; }
+textarea { font: 15px/1.7 ui-monospace, Consolas, monospace; resize: vertical; }
+#out { white-space: pre-wrap; font-size: 17px; line-height: 1.75; }
+#out mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 1px 2px; }
+.bar { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin: 14px 0 28px; } #note { flex: 1 1 260px; }
+.bad { color: var(--bad); } a { color: var(--go); }
+@media (max-width: 720px) { .two { grid-template-columns: 1fr; } textarea, #out { min-height: 180px; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Old Tamil and Hindi font fixer</h1>
+<p class="soft">Text copied from an old PDF or Word file can come out as junk, because it was typed in a font like Bamini or Kruti Dev. Paste it here to get real Tamil or Hindi. English stays as it is.</p>
+<div class="ex"><span class="soft">Try one:</span>
+<button data-t="jkpo;ehL muR mwptpg;G Notice No. 14&#10;khtl;l Ml;rpau; mYtyfk; Collector Office">Tamil, Bamini</button>
+<button data-t="îI›ï£´ Üó² ÜPMŠ¹ Dt. 12.05.2024">Tamil, TAM</button>
+<button data-t="Hkkjr ljdkj dk;kZy; ds fy, vkosnu i= Form No. 7">Hindi, Kruti Dev</button></div>
+<div class="two">
+<div><label class="h" for="in">Text from the PDF</label><textarea id="in" spellcheck="false" autocomplete="off" maxlength="20000"></textarea></div>
+<div><div class="h" id="ol">Fixed text</div><div id="out" role="region" aria-labelledby="ol" tabindex="0"></div></div>
+</div>
+<div class="bar"><button class="go" id="go" disabled>Fix it</button><button id="copy" disabled>Copy fixed text</button><span id="note" class="soft" role="status">Loading the model. The first visit takes longer.</span></div>
+<p class="soft">Highlighted words were changed. Point at one to see the original. Always read the result before you use it for anything official. Your text stays in this browser. <a href="https://huggingface.co/tejes49/indic-old-font-fixer" target="_blank" rel="noopener">See the model and its limits</a></p>
+</main>
+<script>
+const $ = (i) => document.getElementById(i), NAMES = { bamini: 'Bamini', vanavil: 'Vanavil', webulagam: 'Webulagam', tam: 'TAM', tab: 'TAB', tscii: 'TSCII', shreelipi: 'Shree-Lipi', dinamani: 'Dinamani', softview: 'Softview', dinathanthy: 'Dinathanthy', oldvikatan: 'Old Vikatan', boomi: 'Boomi', anjal: 'Anjal', anu: 'Anu', indica: 'Indica', indoweb: 'Indoweb', krutidev: 'Kruti Dev' };
+const worker = new Worker('worker.js', { type: 'module' }); let id = 0, ready = false, busy = false, want = false, plain = '';
+const say = (t, bad) => { $('note').textContent = t; $('note').className = bad ? 'bad' : 'soft'; };
+function run() {
+  if (!ready) { want = true; return; }
+  if (busy) return;
+  if (!$('in').value.trim()) { $('out').textContent = ''; plain = ''; $('copy').disabled = true; say('Paste some text first.'); return; }
+  busy = true; $('go').disabled = true; say('Working'); worker.postMessage({ id: ++id, text: $('in').value });
+}
+function show(lines) {
+  const o = $('out'), n = {}; o.textContent = ''; let left = 0;
+  lines.forEach((l, i) => { if (i) o.append('\n'); for (const [t, f, src] of l) { if (f) { const m = document.createElement('mark'); m.textContent = t; m.title = src + '  (' + (NAMES[f] || f) + ')'; o.append(m); n[f] = (n[f] || 0) + 1; } else { o.append(t); if (src) left++; } } });
+  plain = lines.map((l) => l.map((w) => w[0]).join('')).join('\n'); $('copy').disabled = false;
+  const k = Object.entries(n).sort((a, b) => b[1] - a[1]).map(([f, c]) => (NAMES[f] || f) + ', ' + c + (c === 1 ? ' word' : ' words'));
+  say(k.length ? 'Changed: ' + k.join('; ') + '. Left alone: ' + left + '.' : 'No old font found, so nothing was changed.');
+}
+worker.onmessage = ({ data: d }) => {
+  if (d.ready) { ready = true; $('go').disabled = false; say('Ready.'); if (want) run(); }
+  else if (d.failed) say('The model could not load (' + d.failed + '). Check your connection and reload the page.', true);
+  else if (d.progress) { if (busy && d.progress < 1) say('Working, ' + Math.round(d.progress * 100) + '% done'); }
+  else { busy = false; $('go').disabled = false; if (d.error) say('This text could not be fixed (' + d.error + ').', true); else show(d.lines); }
+};
+worker.onerror = () => say('The model could not start in this browser. Try a recent version of Chrome, Edge or Firefox.', true);
+$('go').onclick = run;
+document.querySelectorAll('[data-t]').forEach((b) => { b.onclick = () => { $('in').value = b.dataset.t; run(); }; });
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText(plain); } catch { const r = document.createRange(); r.selectNodeContents($('out')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand('copy'); s.removeAllRanges(); } $('copy').textContent = 'Copied'; setTimeout(() => { $('copy').textContent = 'Copy fixed text'; }, 1500); };
+</script>
+</body>
+</html>
